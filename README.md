@@ -6,10 +6,14 @@ An educational encoder–decoder Transformer built from PyTorch primitives. The 
 
 ![Output from the shape demo and copy task: query heads are 2 × 4 × 5 × 4, attention scores are 2 × 4 × 5 × 5, and the model copies the tokens 13, 13, 7, 8.](docs/images/transformer-demo.png)
 
-## Tech stack
+## Tech Stack
 
-- **Python and PyTorch** for tensors, model layers, training, and checkpoint I/O.
-- **Implemented here**: scaled dot-product and multi-head attention, positional encoding, feed-forward blocks, and the encoder and decoder stacks. The scripts select MPS, CUDA, or CPU based on availability.
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&amp;logo=pytorch&amp;logoColor=white">
+</p>
+
+**Implemented here**: scaled dot-product and multi-head attention, positional encoding, feed-forward blocks, and the encoder and decoder stacks. The scripts select MPS, CUDA, or CPU based on availability.
 
 ## How data flows
 
