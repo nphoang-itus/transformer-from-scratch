@@ -1,204 +1,44 @@
 # Transformer From Scratch with PyTorch
 
-Educational encoder-decoder Transformer implementation in PyTorch.
+An educational encoder–decoder Transformer built from PyTorch primitives. The project traces multi-head attention tensor shapes and follows a synthetic copy task through training, checkpoint reload, and greedy decoding.
 
-The goal is to learn how the Transformer works internally. This project builds the main pieces by hand instead of using `torch.nn.Transformer`: multi-head attention, feed-forward layers, positional encoding, encoder/decoder layers, masks, training, greedy inference, and checkpoints.
+[Implementation notes](docs/transformer_notes.md) · [Model code](src/model.py) · [Shape demo](src/shape_demo.py)
 
-## Project Structure
+![Output from the shape demo and copy task: query heads are 2 × 4 × 5 × 4, attention scores are 2 × 4 × 5 × 5, and the model copies the tokens 13, 13, 7, 8.](docs/images/transformer-demo.png)
 
-```text
-transformer-from-scratch/
-├── check_env.py
-├── README.md
-├── requirements.txt
-├── docs/
-│   └── transformer_notes.md
-├── src/
-│   ├── __init__.py
-│   ├── checkpoint.py
-│   ├── inference.py
-│   ├── model.py
-│   ├── overfit_copy_task.py
-│   ├── predict_copy.py
-│   ├── shape_demo.py
-│   ├── train_copy_with_checkpoint.py
-│   ├── train_dummy.py
-│   └── utils.py
-└── tests/
-```
+## Tech stack
 
-Generated checkpoints are written to `checkpoints/` and should not be committed.
+- **Python and PyTorch** for tensors, model layers, training, and checkpoint I/O.
+- **Implemented here**: scaled dot-product and multi-head attention, positional encoding, feed-forward blocks, and the encoder and decoder stacks. The scripts select MPS, CUDA, or CPU based on availability.
 
-## Setup
-
-Create and activate a virtual environment:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Reserved Token IDs
-
-```text
-0 = PAD
-1 = SOS
-2 = EOS
-```
-
-Normal copy-task input tokens should start from `3`.
-
-## Run Environment Check
-
-```bash
-python check_env.py
-```
-
-This prints the PyTorch version, a random tensor, and the selected device (`mps`, `cuda`, or `cpu`).
-
-## Run Shape Demo
-
-```bash
-python src/shape_demo.py
-```
-
-The demo walks through the core multi-head attention shapes:
-
-```text
-[B, S, d_model]
--> [B, num_heads, S, d_k]
--> scores [B, num_heads, S, S]
--> [B, S, d_model]
-```
-
-## Run Component Tests
-
-```bash
-python tests/test_mha.py
-python tests/test_ffn.py
-python tests/test_positional_encoding.py
-python tests/test_encoder_layer.py
-python tests/test_decoder_layer.py
-python tests/test_transformer.py
-python tests/test_forward_trace.py
-python tests/test_inference_checkpoint.py
-```
-
-These scripts print tensor shapes and sanity-check the main components.
-
-## Train Copy Task
-
-Quick random-batch training:
-
-```bash
-python src/train_dummy.py
-```
-
-Fixed-batch overfit sanity check:
-
-```bash
-python src/overfit_copy_task.py
-```
-
-The copy task trains examples like:
-
-```text
-src: [13, 7, PAD]
-tgt: [SOS, 13, 7, EOS, PAD]
-```
-
-Training uses teacher forcing:
-
-```python
-tgt_input = tgt[:, :-1]
-tgt_label = tgt[:, 1:]
-```
-
-The loss reshapes logits and labels for `CrossEntropyLoss`:
-
-```python
-loss = criterion(
-    logits.reshape(-1, vocab_size),
-    tgt_label.reshape(-1),
-)
-```
-
-Padding labels are ignored with:
-
-```python
-nn.CrossEntropyLoss(ignore_index=PAD_IDX)
-```
-
-## Save Checkpoint
-
-```bash
-python src/train_copy_with_checkpoint.py
-```
-
-This trains on a fixed copy-task batch, saves:
-
-```text
-checkpoints/copy_transformer.pt
-```
-
-and reloads it into a fresh model to verify the checkpoint.
-
-## Run Inference From Checkpoint
-
-After training:
-
-```bash
-python src/predict_copy.py --src 13 13 7 8
-```
-
-Expected behavior:
-
-```text
-src tokens:          [13, 13, 7, 8]
-decoded copy output: [13, 13, 7, 8]
-```
-
-Inference uses greedy autoregressive decoding and stops when EOS is generated.
-
-## Full Command Pipeline
-
-```bash
-python check_env.py
-
-python src/shape_demo.py
-
-python tests/test_mha.py
-python tests/test_ffn.py
-python tests/test_positional_encoding.py
-python tests/test_encoder_layer.py
-python tests/test_decoder_layer.py
-python tests/test_transformer.py
-python tests/test_forward_trace.py
-python tests/test_inference_checkpoint.py
-
-python src/train_copy_with_checkpoint.py
-
-python src/predict_copy.py --src 13 13 7 8
-```
-
-## Tensor Flow
+## How data flows
 
 ```mermaid
 flowchart LR
-    SRC["src [B, S]"] --> SE["src embedding + position [B, S, d_model]"]
-    SE --> ENC["encoder stack"]
-    ENC --> MEM["encoder_output [B, S, d_model]"]
-    TGT["tgt_input [B, T]"] --> TE["tgt embedding + position [B, T, d_model]"]
-    TE --> DEC["decoder stack"]
-    MEM --> DEC
-    DEC --> FC["linear"]
-    FC --> LOGITS["logits [B, T, vocab_size]"]
+    S["Source tokens"] --> E["Embeddings + position"]
+    E --> A["Encoder self-attention with padding mask"]
+    A --> M["Encoder memory"]
+    T["Target prefix"] --> P["Embeddings + position"]
+    P --> D["Decoder self-attention with causal mask"]
+    M --> C["Decoder cross-attention"]
+    D --> C
+    C --> L["Vocabulary logits"]
+    L --> G["Greedy next token"]
+    G -.-> T
 ```
 
-More detailed notes are in [docs/transformer_notes.md](docs/transformer_notes.md).
+## Run the demos
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python check_env.py
+python src/shape_demo.py
+python src/train_copy_with_checkpoint.py
+python src/predict_copy.py --src 13 13 7 8
+```
+
+Training uses teacher forcing and saves `checkpoints/copy_transformer.pt`. The prediction command reloads that file and decodes until EOS. Token IDs `0`, `1`, and `2` are reserved for padding, start, and end. Use IDs `3` through `19` for this checkpoint.
+
+The example copies a sequence included in the fixed training batch. It checks the training and inference pipeline on that example. The legacy scripts in `tests/` currently require a missing `test` package, so use the shape and checkpoint demos above to verify this checkout.
